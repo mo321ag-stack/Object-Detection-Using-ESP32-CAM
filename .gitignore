@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+__pycache__/
+*.pyc
+.venv/
+esp32/**/secrets.h
+tools/__pycache__/
+backend/uav.db
+backend/media/
+backend/.env
+.claude/
+esp32/esp32_cam_ready/
+backend/models/

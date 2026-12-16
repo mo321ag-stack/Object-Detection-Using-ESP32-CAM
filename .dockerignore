@@ -1,0 +1,22 @@
+# The build context is the project root; these folders must not go into the image.
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.venv/
+**/node_modules/
+**/dist/
+**/.git/
+**/.idea/
+**/.vscode/
+
+# The models (several GB) and the photos live in volumes, not in the image.
+backend/models/
+backend/media/
+backend/logs/
+backend/*.db
+backend/*.log
+
+# Secrets
+backend/.env
+.env
+**/secrets.h

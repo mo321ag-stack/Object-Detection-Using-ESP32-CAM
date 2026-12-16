@@ -1,0 +1,76 @@
+# Universal AI Vision - one command to run the whole stack:
+#
+#   docker compose up -d --build
+#   browser: http://localhost:8080
+#
+# The models are a volume (several GB). Fill it on the host first:
+#   docker compose run --rm backend python scripts/download_models.py
+#   docker compose run --rm backend python scripts/download_deep_models.py
+#   docker compose run --rm backend python scripts/download_deep_models.py --assistant
+#
+# For HTTPS put a reverse proxy (Caddy, nginx + certbot) in front of the frontend.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-uav}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uav}
+      POSTGRES_DB: ${POSTGRES_DB:-uav}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-uav} -d ${POSTGRES_DB:-uav}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-uav}:${POSTGRES_PASSWORD:-uav}@db:5432/${POSTGRES_DB:-uav}
+      SECRET_KEY: ${SECRET_KEY:?put a long random string in .env}
+      APP_ENV: ${APP_ENV:-production}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_DEVICE: ${AI_DEVICE:-auto}
+      AI_HALF: ${AI_HALF:-true}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-false}
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-auto}
+      ASSISTANT_API_KEY: ${ASSISTANT_API_KEY:-}
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-gemini-2.0-flash}
+      MEDIA_DIR: /app/media
+      MODELS_DIR: /app/models
+    volumes:
+      - models:/app/models
+      - media:/app/media
+    ports:
+      - "8000:8000"   # the API and the MJPEG relay, for the firmware and for scripts
+    # The AI models need all the cores; without this the container gets a fraction of them.
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  db-data:
+  models:
+  media:
